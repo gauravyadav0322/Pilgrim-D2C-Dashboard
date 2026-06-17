@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pilgrim D2C — Channel & Product Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:        #0f1117;
+    --surface:   #1a1d27;
+    --surface2:  #22263a;
+    --border:    #2e3350;
+    --text:      #e8eaf0;
+    --muted:     #8b90a7;
+    --accent:    #7c6af7;
+    --accent2:   #f472b6;
+    --accent3:   #34d399;
+    --accent4:   #fbbf24;
+    --accent5:   #60a5fa;
+    --radius:    12px;
+    --shadow:    0 4px 24px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-dot {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 700; color: #fff;
+  }
+  .logo-text { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  .logo-sub  { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .header-meta { font-size: 12px; color: var(--muted); }
+  .header-meta span { color: var(--accent3); font-weight: 500; }
+
+  /* ── Layout ── */
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 48px; }
+
+  /* ── KPI cards ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .kpi::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--bar-color, var(--accent));
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; }
+  .kpi-value { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; color: var(--text); }
+  .kpi-sub   { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .kpi-icon  { position: absolute; right: 18px; top: 18px; font-size: 22px; opacity: 0.15; }
+
+  /* ── Section titles ── */
+  .section-title {
+    font-size: 13px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.8px;
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::after {
+    content: ""; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* ── Chart row ── */
+  .chart-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .chart-row-3 {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+  }
+  .card-title {
+    font-size: 13px; font-weight: 600; color: var(--text);
+    margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .card-badge {
+    font-size: 10px; background: var(--surface2); color: var(--muted);
+    border: 1px solid var(--border); border-radius: 20px; padding: 2px 8px;
+  }
+  .chart-wrap { position: relative; height: 240px; }
+  .chart-wrap-sm { position: relative; height: 240px; }
+
+  /* ── Monthly chart ── */
+  .monthly-wrap { height: 200px; }
+
+  /* ── Table ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    text-align: left; padding: 10px 14px;
+    color: var(--muted); font-weight: 500; font-size: 11px;
+    text-transform: uppercase; letter-spacing: 0.6px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 11px 14px; color: var(--text); }
+  .rank {
+    width: 24px; height: 24px; border-radius: 6px;
+    background: var(--surface2); border: 1px solid var(--border);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: var(--muted);
+  }
+  .rank-1 { background: #fbbf2422; border-color: #fbbf24; color: #fbbf24; }
+  .rank-2 { background: #8b90a722; border-color: #8b90a7; color: #8b90a7; }
+  .rank-3 { background: #cd7f3222; border-color: #cd7f32; color: #cd7f32; }
+  .rev-bar-bg {
+    background: var(--surface2); border-radius: 4px; height: 6px;
+    margin-top: 5px; overflow: hidden;
+  }
+  .rev-bar { height: 100%; border-radius: 4px; background: var(--accent); }
+  .discount-pill {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 2px 8px; font-size: 11px;
+    color: var(--accent3); font-weight: 500;
+  }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center; padding: 20px;
+    font-size: 11px; color: var(--muted);
+    border-top: 1px solid var(--border);
+    margin-top: 8px;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .chart-row, .chart-row-3 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 500px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    header { padding: 14px 16px; }
+    main { padding: 16px 12px 40px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot">P</div>
+    <div>
+      <div class="logo-text">Pilgrim D2C Analytics</div>
+      <div class="logo-sub">Channel & Product Performance</div>
+    </div>
+  </div>
+  <div class="header-meta">Dataset: FY 2024 &nbsp;·&nbsp; <span>50 orders</span> &nbsp;·&nbsp; 4 categories &nbsp;·&nbsp; 18 products</div>
+</header>
+
+<main>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi" style="--bar-color:#7c6af7">
+      <div class="kpi-icon">₹</div>
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value">₹1,83,357</div>
+      <div class="kpi-sub">Net after channel discounts</div>
+    </div>
+    <div class="kpi" style="--bar-color:#34d399">
+      <div class="kpi-icon">📦</div>
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value">50</div>
+      <div class="kpi-sub">Across all channels · FY 2024</div>
+    </div>
+    <div class="kpi" style="--bar-color:#fbbf24">
+      <div class="kpi-icon">⌀</div>
+      <div class="kpi-label">Avg Order Value</div>
+      <div class="kpi-value">₹3,526</div>
+      <div class="kpi-sub">Per transaction (post-discount)</div>
+    </div>
+    <div class="kpi" style="--bar-color:#60a5fa">
+      <div class="kpi-icon">📱</div>
+      <div class="kpi-label">Top Channel</div>
+      <div class="kpi-value">App</div>
+      <div class="kpi-sub">₹78,386 revenue · 42.8% share</div>
+    </div>
+  </div>
+
+  <!-- Revenue by Category + Channel -->
+  <div class="section-title">Revenue Breakdown</div>
+  <div class="chart-row">
+    <div class="card">
+      <div class="card-title">Revenue by Category <span class="card-badge">4 categories</span></div>
+      <div class="chart-wrap">
+        <canvas id="catChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Revenue by Channel <span class="card-badge">5 channels</span></div>
+      <div class="chart-wrap">
+        <canvas id="chChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monthly trend + Segment donut -->
+  <div class="section-title">Trend & Segments</div>
+  <div class="chart-row-3">
+    <div class="card">
+      <div class="card-title">Monthly Orders — 2024 <span class="card-badge">FY trend</span></div>
+      <div class="chart-wrap monthly-wrap">
+        <canvas id="monthChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Customer Segments <span class="card-badge">by orders</span></div>
+      <div class="chart-wrap-sm">
+        <canvas id="segChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Products Table -->
+  <div class="section-title">Top Products</div>
+  <div class="card" style="margin-bottom:0">
+    <div class="card-title">Top 10 Products by Revenue <span class="card-badge">post-discount</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Product</th>
+            <th>Revenue</th>
+            <th>Orders</th>
+            <th>Avg Discount</th>
+          </tr>
+        </thead>
+        <tbody id="productTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Pilgrim BI Intern Assignment · D2C Analytics Challenge · Data: FY 2024 (50 orders, 26 customers, 18 products)
+</footer>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────
+const COLORS = {
+  purple: '#7c6af7', pink: '#f472b6', green: '#34d399',
+  amber: '#fbbf24', blue: '#60a5fa', teal: '#2dd4bf',
+  muted: '#8b90a7', border: '#2e3350', surface2: '#22263a',
+};
+
+const catData = {
+  labels: ['Wellness', 'Skincare', 'Haircare', 'Makeup'],
+  values: [65337.06, 64722.59, 38013.82, 15283.39],
+  colors: [COLORS.purple, COLORS.blue, COLORS.green, COLORS.pink],
+};
+
+const chData = {
+  labels: ['App', 'Instagram', 'Website', 'WhatsApp', 'Amazon'],
+  values: [78385.95, 44409.55, 25920.24, 20636.16, 14004.96],
+  colors: [COLORS.purple, COLORS.pink, COLORS.amber, COLORS.teal, COLORS.blue],
+};
+
+const monthData = {
+  labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+  values: [3, 1, 6, 5, 9, 3, 5, 6, 1, 3, 3, 5],
+};
+
+const segData = {
+  labels: ['Gold', 'Silver', 'Bronze'],
+  values: [22, 18, 10],
+  colors: [COLORS.amber, COLORS.muted, '#cd7f32'],
+};
+
+const products = [
+  { name: 'Vitamin C Serum',    rev: 30730.35, orders: 6, disc: 7.5  },
+  { name: 'Collagen Supplement',rev: 20429.18, orders: 5, disc: 12.8 },
+  { name: 'Conditioner',        rev: 14298.75, orders: 3, disc: 7.67 },
+  { name: 'Ashwagandha',        rev: 14100.00, orders: 3, disc: 8.33 },
+  { name: 'Night Cream',        rev: 13540.80, orders: 3, disc: 8.33 },
+  { name: 'Moisturizer',        rev: 13172.60, orders: 3, disc: 12.67},
+  { name: 'Hair Mask',          rev: 12145.20, orders: 4, disc: 11.0 },
+  { name: 'Vitamin D3',         rev: 10751.58, orders: 3, disc: 7.67 },
+  { name: 'Eyeliner',           rev: 10709.26, orders: 2, disc: 6.5  },
+  { name: 'Probiotic Blend',    rev: 10605.76, orders: 2, disc: 8.0  },
+];
+
+// ── Chart defaults ─────────────────────────────────────────────────────────
+Chart.defaults.color = COLORS.muted;
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+Chart.defaults.font.size = 12;
+
+const gridOpts = {
+  color: COLORS.border,
+  drawBorder: false,
+};
+const tooltipOpts = {
+  backgroundColor: '#1a1d27',
+  borderColor: COLORS.border,
+  borderWidth: 1,
+  titleColor: '#e8eaf0',
+  bodyColor: COLORS.muted,
+  padding: 10,
+  callbacks: {
+    label: ctx => ' ₹' + ctx.parsed.y?.toLocaleString('en-IN') || ctx.parsed.toLocaleString('en-IN'),
+  }
+};
+
+// ── Category Bar ───────────────────────────────────────────────────────────
+new Chart(document.getElementById('catChart'), {
+  type: 'bar',
+  data: {
+    labels: catData.labels,
+    datasets: [{
+      data: catData.values,
+      backgroundColor: catData.colors.map(c => c + 'cc'),
+      borderColor: catData.colors,
+      borderWidth: 1.5,
+      borderRadius: 6,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        ...tooltipOpts,
+        callbacks: { label: ctx => ' ₹' + ctx.parsed.y.toLocaleString('en-IN') }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, border: { display: false } },
+      y: {
+        grid: gridOpts, border: { display: false },
+        ticks: { callback: v => '₹' + (v/1000).toFixed(0) + 'k' }
+      }
+    }
+  }
+});
+
+// ── Channel Bar ────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chChart'), {
+  type: 'bar',
+  data: {
+    labels: chData.labels,
+    datasets: [{
+      data: chData.values,
+      backgroundColor: chData.colors.map(c => c + 'cc'),
+      borderColor: chData.colors,
+      borderWidth: 1.5,
+      borderRadius: 6,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        ...tooltipOpts,
+        callbacks: { label: ctx => ' ₹' + ctx.parsed.y.toLocaleString('en-IN') }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, border: { display: false } },
+      y: {
+        grid: gridOpts, border: { display: false },
+        ticks: { callback: v => '₹' + (v/1000).toFixed(0) + 'k' }
+      }
+    }
+  }
+});
+
+// ── Monthly Line ───────────────────────────────────────────────────────────
+new Chart(document.getElementById('monthChart'), {
+  type: 'line',
+  data: {
+    labels: monthData.labels,
+    datasets: [{
+      data: monthData.values,
+      borderColor: COLORS.purple,
+      backgroundColor: COLORS.purple + '18',
+      borderWidth: 2,
+      pointBackgroundColor: COLORS.purple,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      tension: 0.4,
+      fill: true,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        ...tooltipOpts,
+        callbacks: { label: ctx => ' ' + ctx.parsed.y + ' orders' }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, border: { display: false } },
+      y: {
+        grid: gridOpts, border: { display: false },
+        ticks: { stepSize: 2 }
+      }
+    }
+  }
+});
+
+// ── Segment Donut ──────────────────────────────────────────────────────────
+new Chart(document.getElementById('segChart'), {
+  type: 'doughnut',
+  data: {
+    labels: segData.labels,
+    datasets: [{
+      data: segData.values,
+      backgroundColor: segData.colors.map(c => c + 'cc'),
+      borderColor: segData.colors,
+      borderWidth: 1.5,
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '62%',
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: { padding: 16, usePointStyle: true, pointStyleWidth: 8 }
+      },
+      tooltip: {
+        ...tooltipOpts,
+        callbacks: { label: ctx => ' ' + ctx.parsed + ' orders' }
+      }
+    }
+  }
+});
+
+// ── Product Table ──────────────────────────────────────────────────────────
+const maxRev = products[0].rev;
+const rankClass = ['rank-1','rank-2','rank-3'];
+const tbody = document.getElementById('productTable');
+
+products.forEach((p, i) => {
+  const pct = (p.rev / maxRev * 100).toFixed(0);
+  const rClass = i < 3 ? rankClass[i] : '';
+  tbody.innerHTML += `
+    <tr>
+      <td><span class="rank ${rClass}">${i+1}</span></td>
+      <td>
+        <div style="font-weight:500">${p.name}</div>
+        <div class="rev-bar-bg"><div class="rev-bar" style="width:${pct}%"></div></div>
+      </td>
+      <td style="font-variant-numeric:tabular-nums;font-weight:600">
+        ₹${p.rev.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}
+      </td>
+      <td style="color:var(--muted)">${p.orders}</td>
+      <td><span class="discount-pill">${p.disc}% off</span></td>
+    </tr>`;
+});
+</script>
+</body>
+</html>
